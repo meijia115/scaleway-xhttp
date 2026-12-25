@@ -83,7 +83,6 @@ def main() -> None:
         "memory_limit": 128,
         "min_scale": min_scale,
         "max_scale": 1,
-        "max_concurrency": 80,
         "timeout": "3600s",
         "privacy": "public",
         "protocol": "http1",
