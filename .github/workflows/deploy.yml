@@ -36,10 +36,20 @@ jobs:
           tags: ghcr.io/${{ env.IMAGE_NAME }}:latest
 
       - name: Redeploy Scaleway Serverless Container (if configured)
-        if: ${{ secrets.SCW_CONTAINER_ID != '' && secrets.SCW_SECRET_KEY != '' }}
-        uses: httptoolkit/deploy-scaleway-serverless-container-action@v1
-        with:
-          container_id: ${{ secrets.SCW_CONTAINER_ID }}
-          secret_key: ${{ secrets.SCW_SECRET_KEY }}
-          region: ${{ vars.SCW_REGION || 'nl-ams' }}
-          registry_image_url: ghcr.io/${{ env.IMAGE_NAME }}:latest
+        env:
+          SCW_CONTAINER_ID: ${{ secrets.SCW_CONTAINER_ID }}
+          SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
+          SCW_REGION: ${{ vars.SCW_REGION }}
+        run: |
+          if [ -z "$SCW_CONTAINER_ID" ] || [ -z "$SCW_SECRET_KEY" ]; then
+            echo "未配置 SCW_CONTAINER_ID 或 SCW_SECRET_KEY，跳过自动重部署。"
+            exit 0
+          fi
+          REGION="${SCW_REGION:-nl-ams}"
+          curl -fsSL -X POST \
+            -H "X-Auth-Token: $SCW_SECRET_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{}' \
+            "https://api.scaleway.com/containers/v1beta1/regions/${REGION}/containers/${SCW_CONTAINER_ID}/deploy"
+          echo ""
+          echo "已触发 Scaleway 容器重新部署!"
