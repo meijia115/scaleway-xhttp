@@ -1,0 +1,45 @@
+name: Build and Deploy to Scaleway
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Normalize GHCR image name
+        run: |
+          echo "IMAGE_NAME=$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push linux/amd64 image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ghcr.io/${{ env.IMAGE_NAME }}:latest
+
+      - name: Redeploy Scaleway Serverless Container (if configured)
+        if: ${{ secrets.SCW_CONTAINER_ID != '' && secrets.SCW_SECRET_KEY != '' }}
+        uses: httptoolkit/deploy-scaleway-serverless-container-action@v1
+        with:
+          container_id: ${{ secrets.SCW_CONTAINER_ID }}
+          secret_key: ${{ secrets.SCW_SECRET_KEY }}
+          region: ${{ vars.SCW_REGION || 'nl-ams' }}
+          registry_image_url: ghcr.io/${{ env.IMAGE_NAME }}:latest

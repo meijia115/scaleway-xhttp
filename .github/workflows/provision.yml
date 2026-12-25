@@ -1,0 +1,52 @@
+name: Provision Scaleway 70mCPU Container
+
+on:
+  workflow_dispatch:
+    inputs:
+      region:
+        description: "Scaleway 区域（套 Cloudflare 首选 nl-ams，次选 fr-par）"
+        required: true
+        default: "nl-ams"
+        type: choice
+        options:
+          - nl-ams
+          - fr-par
+          - pl-waw
+      namespace_name:
+        description: "命名空间名称"
+        required: true
+        default: "xhttp-ns"
+        type: string
+      container_name:
+        description: "容器名称"
+        required: true
+        default: "scaleway-xhttp"
+        type: string
+      min_scale:
+        description: "最小实例数（1=常驻防冷启动，0=空闲15分钟自动休眠）"
+        required: true
+        default: "1"
+        type: choice
+        options:
+          - "1"
+          - "0"
+
+jobs:
+  provision:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Provision or update 70mvCPU / 128MB container
+        env:
+          SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
+          SCW_PROJECT_ID: ${{ secrets.SCW_PROJECT_ID }}
+          XRAY_UUID: ${{ secrets.XRAY_UUID }}
+          XHTTP_PATH: ${{ secrets.XHTTP_PATH }}
+          REGION: ${{ inputs.region }}
+          NS_NAME: ${{ inputs.namespace_name }}
+          CT_NAME: ${{ inputs.container_name }}
+          MIN_SCALE: ${{ inputs.min_scale }}
+          REPO: ${{ github.repository }}
+        run: python3 scripts/provision.py
